@@ -99,13 +99,22 @@ The human view renders HTML (in a sandboxed frame), Markdown, JSON and plain tex
 
 ## Install the agent skill
 
-`skill/artitrove/SKILL.md` teaches an agent to upload a file and hand back the link. For Claude Code:
+`skill/artitrove/SKILL.md` teaches an agent to upload a file and hand back the link. Install it with the [skills CLI](https://skills.sh), which finds the agents on your machine:
 
 ```sh
-mkdir -p ~/.claude/skills && cp -r skill/artitrove ~/.claude/skills/
+npx skills add niekcandaele/artitrove -g
 ```
 
-For other agents, put `SKILL.md` wherever they load instructions from. The agent's environment needs `ARTITROVE_URL` and `ARTITROVE_TOKEN`, and the machine needs `curl`.
+Or put `SKILL.md` wherever your agent loads instructions from. Then tell the skill where your server is:
+
+```sh
+mkdir -p ~/.config/artitrove && chmod 700 ~/.config/artitrove
+echo "https://trove.example" > ~/.config/artitrove/url
+echo "$ARTITROVE_TOKEN" > ~/.config/artitrove/token
+chmod 600 ~/.config/artitrove/token
+```
+
+`ARTITROVE_URL` and `ARTITROVE_TOKEN` in the agent's environment override the files. On a machine with neither, or one that cannot reach the server, the skill steps aside and the agent keeps its output local. The machine needs `curl`.
 
 ## Develop
 

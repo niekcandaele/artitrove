@@ -1,6 +1,6 @@
 ---
 name: artitrove
-description: Store a file an agent produced (report, HTML page, Markdown, JSON, log, image) in Artitrove and return a shareable link. Use when asked to publish, share, upload or save output for a human or another agent, or to fetch an artifact by its Artitrove link.
+description: Store a file an agent produced (report, HTML page, Markdown, JSON, log, image) in Artitrove and return a shareable link. Use after writing an HTML page or report for a human, when asked to publish, share, upload or save output for a human or another agent, or to fetch an artifact by its Artitrove link.
 ---
 
 # Artitrove
@@ -9,13 +9,42 @@ Artitrove stores files and gives back a link. Needs only `curl`.
 
 ## Setup
 
-`ARTITROVE_URL` (server address, no trailing slash) and `ARTITROVE_TOKEN` must be set in the environment. If either is unset, ask the human for it and stop. Never print the token. If the environment does not persist between commands, read the token from a file at call time (for example `-H "Authorization: Bearer $(cat ~/.artitrove-token)"`) and never write the literal value into a command.
+The server address and token come from the environment, or from two files when the variables are unset. Shell state may not persist between commands, so start every command that talks to Artitrove with these two lines:
+
+```sh
+ARTITROVE_URL="${ARTITROVE_URL:-$(cat ~/.config/artitrove/url 2>/dev/null)}"
+ARTITROVE_TOKEN="${ARTITROVE_TOKEN:-$(cat ~/.config/artitrove/token 2>/dev/null)}"
+```
+
+Never print the token or write its value into a command.
+
+## Check it is available
+
+Many machines have this skill but no Artitrove. Run this before the first upload:
+
+```sh
+ARTITROVE_URL="${ARTITROVE_URL:-$(cat ~/.config/artitrove/url 2>/dev/null)}"
+ARTITROVE_TOKEN="${ARTITROVE_TOKEN:-$(cat ~/.config/artitrove/token 2>/dev/null)}"
+if [ -z "$ARTITROVE_URL" ] || [ -z "$ARTITROVE_TOKEN" ]; then echo not-configured
+elif curl -fsS --max-time 2 -o /dev/null "$ARTITROVE_URL/healthz"; then echo available
+else echo unreachable; fi
+```
+
+| Result | The human asked for a link | Publishing was your idea or a standing rule |
+|---|---|---|
+| `available` | Upload | Upload |
+| `not-configured` | Say Artitrove is not set up on this machine, in one line | Say nothing; give the local path only |
+| `unreachable` | Give the local path and say in one line that Artitrove could not be reached | Give the local path and say in one line that Artitrove could not be reached |
+
+This table overrides any general instruction about what to say when Artitrove is unavailable. Do not retry, do not ask for a token, and do not let either failure stop the rest of the work.
 
 ## Upload
 
 Always send a `Content-Type`; without one the file is stored as a form post.
 
 ```sh
+ARTITROVE_URL="${ARTITROVE_URL:-$(cat ~/.config/artitrove/url 2>/dev/null)}"
+ARTITROVE_TOKEN="${ARTITROVE_TOKEN:-$(cat ~/.config/artitrove/token 2>/dev/null)}"
 curl -sS --fail-with-body -X POST "$ARTITROVE_URL/api/artifacts" \
   -H "Authorization: Bearer $ARTITROVE_TOKEN" \
   -H "Content-Type: text/markdown; charset=utf-8" \
@@ -71,10 +100,11 @@ curl prints the status as `The requested URL returned error: <status>`.
 | Status | Meaning | Action |
 |---|---|---|
 | 400 | Empty body, title over 200 characters or not UTF-8, Content-Type too long | Fix the request, then retry |
-| 401 | Token missing or wrong | Check `ARTITROVE_TOKEN` is set; ask the human |
+| 401 | Token wrong | Tell the human the token in `~/.config/artitrove/token` or `ARTITROVE_TOKEN` was rejected |
 | 404 | Unknown id | Check the id or link |
 | 413 | File over the server limit (the message gives it in bytes) | Shrink or split the file |
-| 5xx, no connection | Server trouble | Retry once, then report |
+| 5xx | Server trouble | Retry once, then report |
+| No connection | Server gone since the check | Give the local path and say so |
 
 ## Safety
 
